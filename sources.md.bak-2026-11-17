@@ -1,0 +1,40 @@
+# Sources for the daily check
+
+## Access rules (see the legal check)
+- Identify honestly: User-Agent `ControlRoom/1.0 (personal job-alert script; one run per day)`. Never imitate a browser.
+- At most once a day, 2 s between requests, max 40 requests per run.
+- Public listings only. Never log in. If a site answers 403/429 or shows a CAPTCHA: stop for that site, don't retry, don't work around it.
+- Never fetch `morganstanley.tal.net` automatically (its robots.txt blocks ClaudeBot): only store its links for the human to open.
+- No aggregators that block bots (Bright Network) and no aggregator APIs. Official careers sites only.
+- The tools never apply to anything; no AI in online tests, video interviews or interviews.
+
+
+## J.P. Morgan — Oracle HCM, site CX_1001
+- List: `https://jpmc.fa.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber=CX_1001,keyword="<KW>",limit=200,offset=0`
+  Keyword: "2027" (one query covers all programmes; keep calls minimal). Page with offset until TotalJobsCount. Keep PrimaryLocation/secondaryLocations containing London or Milan.
+- Detail (deadline): `https://jpmc.fa.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?onlyData=true&finder=ById;Id="<id>",siteNumber=CX_1001` → ExternalPostedEndDate + description.
+- Apply URL: `https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/<id>`
+
+## Goldman Sachs — Oracle HCM, site LateralHiring
+- Same API on `https://hdpc.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?...finder=findReqs;siteNumber=LateralHiring,keyword="<KW>",limit=200,offset=0`
+  Keyword: "EMEA" (one query). Keep titles matching `^202[78] ?\| ?EMEA.*(London|Milan)`.
+- Open while in the feed; when it disappears, confirm closed at `https://higher.gs.com/roles/<id>` (page shows only "Careers | Goldman Sachs").
+- Public URL: `https://higher.gs.com/roles/<id>`
+
+## Morgan Stanley — official careers feed
+- `https://www.morganstanley.com/web/career_services/webapp/service/careerservice/resultset.json?opportunity=sg&lang=en` (must include opportunity=sg).
+- Filter city in {London, Milan}; division/businessArea: Sales and Trading, Investment Banking, Investment Management, Institutional Securities. `applicationDate` = deadline, `url` = tal.net apply link.
+
+## Mapping notes
+- Research (JPM Research, GS Global Investment Research) and quant/Strats roles → area Sales & Trading or the division they sit in; note "borderline" in notes.
+- JPM Global Corporate Banking / Private Bank → Investment Banking / Asset Management respectively.
+- Backup for closures: the official role page (e.g. higher.gs.com/roles/<id>). No aggregators.
+
+## Added Nov 2026 — free Python readers (04_Ricerca_Python/more_feeds.py), robots.txt checked 2026-11-15
+- Workday JSON `/wday/cxs/<tenant>/<site>/jobs`: PJT (pjtpartners.wd1, Students), BBVA (bbva.wd3, BBVA), Fidelity International (fil.wd3, 001), Ardian (ardian.wd103, ArdianCareers).
+- Oracle HCM: Lazard (icbpjb.fa.ocs.oraclecloud.com, LazardStudentCareers).
+- Eightfold `/api/pcsx/search` (allowed): Citi.
+- Radancy sitemap.xml (search pages disallowed on some): Barclays, BlackRock, Santander.
+- tal.net job boards (AI crawlers disallowed, others allowed, Crawl-delay 10): Bank of America, Jefferies, Moelis, Evercore, Fidelity students. Python only.
+- Eightfold `/api/apply/v2/jobs` (allowed): HSBC. Official RSS `jobs.ca-cib.com/handlers/offerRss.ashx`: Crédit Agricole CIB.
+- Searched by Claude EVERY DAY (owner's requirement, Nov 2026): Deutsche Bank, UBS, Centerview, Rothschild & Co, RBC, NatWest, DC Advisory, Nomura, HSBC (also), Houlihan Lokey (Incapsula bot wall), BNP Paribas, Citadel, Blackstone, Susquehanna, Mediobanca, Intesa Sanpaolo IMI CIB, UniCredit, Equita. UBS, NatWest, DC Advisory, BNP, Citadel, Blackstone answered 403 to an honest User-Agent: search results only.

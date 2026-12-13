@@ -1,0 +1,506 @@
+<title>Control Room</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-title" content="Control Room">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Libre+Franklin:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: newspaper desk — masthead column on the left (desktop), rooms on the right; on phones the masthead tops the page and rooms switch from a bottom bar. */
+:root{
+  --paper:#ffffff; --paper-2:#f6f5f2; --ink:#111111; --ink-2:#4a4a48; --ink-3:#7c7b77;
+  --rule:#d9d7d1; --rule-strong:#111111; --accent:#0274b6; --accent-ink:#ffffff;
+  --new:#b3261e; --open:#1d6b3a; --wait:#8a6d00; --closed:#7c7b77;
+  --fresh:#00c853; --fresh-ink:#0a7a35; --night:#0b0b0b; --night-ink:#f4f2ec; --night-2:#9b988f;
+  --f-display:"Playfair Display","Times New Roman",Georgia,serif;
+  --f-serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --f-sans:"Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#121212; --paper-2:#1b1b1a; --ink:#f1efea; --ink-2:#c3c1bb; --ink-3:#8f8d88;
+  --rule:#34332f; --rule-strong:#f1efea; --accent:#4fa8e0; --accent-ink:#0b0b0b;
+  --new:#ef6b61; --open:#5cc185; --wait:#d9b84a; --closed:#8f8d88; --fresh:#2ee86f; --fresh-ink:#5df08f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#121212; --paper-2:#1b1b1a; --ink:#f1efea; --ink-2:#c3c1bb; --ink-3:#8f8d88;
+  --rule:#34332f; --rule-strong:#f1efea; --accent:#4fa8e0; --accent-ink:#0b0b0b;
+  --new:#ef6b61; --open:#5cc185; --wait:#d9b84a; --closed:#8f8d88; --fresh:#2ee86f; --fresh-ink:#5df08f; color-scheme:dark}
+html,body{background:var(--paper);color:var(--ink)}
+body{font-family:var(--f-serif);font-size:16px;line-height:1.5}
+*{box-sizing:border-box}
+a{color:var(--accent)}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+.side{border-right:1px solid var(--rule);padding-block:28px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:24px;position:sticky;top:0;align-self:start;height:100vh;display:flex;flex-direction:column;gap:28px}
+.mast{display:flex;flex-direction:column;gap:6px;padding-bottom:18px;border-bottom:3px double var(--rule-strong)}
+.mast h1{font-family:var(--f-display);font-weight:900;font-size:40px;line-height:.95;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.mast .sub{font-family:var(--f-sans);font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
+.mast .who{font-family:var(--f-serif);font-style:italic;font-size:15px;color:var(--ink-2)}
+nav.rooms{display:flex;flex-direction:column}
+nav.rooms button{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;border-bottom:1px solid var(--rule);font-family:var(--f-sans);font-size:14px;font-weight:600}
+nav.rooms button .n{font-variant-numeric:tabular-nums;color:var(--ink-3);font-weight:500;font-size:13px}
+nav.rooms button[aria-current="page"]{color:var(--accent)}
+nav.rooms button[aria-current="page"]::before{content:"";}
+.side .foot{margin-top:auto;font-family:var(--f-sans);font-size:12px;color:var(--ink-3);line-height:1.5}
+
+main{min-width:0;padding-block:24px 64px;padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px))}
+.dateline{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;font-family:var(--f-sans);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;border-top:1px solid var(--rule-strong);border-bottom:1px solid var(--rule-strong);padding:7px 0;margin-bottom:28px}
+.dateline .live{color:var(--ink-3)}
+.room{max-width:1320px}
+.room .dek{max-width:62ch}
+.city{margin-top:22px;padding-top:10px;border-top:4px solid var(--rule-strong)}
+.city:first-child{margin-top:12px}
+.city h4{font-family:var(--f-display);font-weight:700;font-size:24px;line-height:1.1;margin:0 0 4px;display:flex;align-items:baseline;gap:10px}
+.city h4 .count{font-family:var(--f-sans);font-size:12px;font-weight:600;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch}
+.cards .pos{margin-top:0;grid-template-columns:minmax(0,1fr);align-content:start}
+.cards .pos .side-col{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;margin-top:auto}
+.cards .pos h3{font-size:17px}
+@media (max-width:1250px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1000px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.room h2{font-family:var(--f-display);font-weight:700;font-size:30px;line-height:1.1;margin:0 0 6px;text-wrap:balance}
+.dek{font-family:var(--f-serif);font-size:17px;color:var(--ink-2);margin:0 0 24px;max-width:62ch}
+.kicker{font-family:var(--f-sans);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;gap:10px;margin:32px 0 0;padding-bottom:8px;border-bottom:2px solid var(--rule-strong)}
+.kicker .count{font-variant-numeric:tabular-nums;color:var(--ink-3);font-weight:600}
+.kicker.new{color:var(--new);border-color:var(--new)}
+.empty{font-style:italic;color:var(--ink-2);padding:14px 0;border-bottom:1px solid var(--rule);margin:0}
+
+.pos{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;padding:14px 16px;margin-top:10px;border:2px solid var(--edge,var(--rule));background:var(--paper)}
+.pos.age0{--edge:var(--fresh)} .pos.age1{--edge:color-mix(in srgb,var(--fresh) 65%,var(--paper))}
+.pos.age2{--edge:color-mix(in srgb,var(--fresh) 38%,var(--paper))} .pos.age3{--edge:color-mix(in srgb,var(--fresh) 18%,var(--paper))}
+.pos.age4{--edge:var(--rule)} .pos.due{--edge:var(--new)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-family:var(--f-sans);font-size:12px;color:var(--ink-2);margin:10px 0 4px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:16px;height:11px;border:2px solid var(--fresh)}
+.legend i.l2{border-color:color-mix(in srgb,var(--fresh) 38%,var(--paper))} .legend i.l4{border-color:var(--rule)} .legend i.red{border-color:var(--new)}
+.meta .age{font-weight:700;color:var(--ink)}
+.meta .age.fresh{color:var(--fresh-ink)}
+details.more{margin-top:32px}
+details.more summary{cursor:pointer;font-family:var(--f-sans);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;padding-bottom:8px;border-bottom:2px solid var(--rule-strong);list-style-position:inside}
+details.more .count{color:var(--ink-3)}
+.pos.done h3,.pos.done .bank{color:var(--ink-3)}
+.pos .bank{font-family:var(--f-sans);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.pos h3{font-family:var(--f-serif);font-weight:700;font-size:19px;line-height:1.25;margin:2px 0 4px;text-wrap:balance}
+.pos h3 a{color:var(--ink);text-decoration:none}
+.pos h3 a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.meta{font-family:var(--f-sans);font-size:13px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:4px 14px}
+.meta .dl{font-variant-numeric:tabular-nums}
+.meta .dl.soon{color:var(--new);font-weight:600}
+.note{font-size:14px;color:var(--ink-3);margin:6px 0 0;font-style:italic}
+.side-col{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.pill{font-family:var(--f-sans);font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:3px 8px;border:1px solid currentColor;white-space:nowrap}
+.pill.Open{color:var(--open)} .pill.New{color:var(--paper);background:var(--new);border-color:var(--new)}
+.pill.Not-yet-open,.pill.Unknown{color:var(--wait)} .pill.Closed{color:var(--closed)}
+.actions{display:flex;gap:8px;align-items:center}
+.btn{all:unset;cursor:pointer;font-family:var(--f-sans);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;border:1px solid var(--rule-strong)}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+select.mine{font-family:var(--f-sans);font-size:12px;padding:5px 6px;border:1px solid var(--rule);background:var(--paper)}
+.cvpick{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;background:var(--paper-2);border-left:3px solid var(--accent);padding:10px 14px;font-family:var(--f-sans);font-size:14px}
+.cvpick b{font-family:var(--f-display);font-size:22px;font-variant-numeric:tabular-nums}
+.cvpick .why{color:var(--ink-2);font-size:13px;flex-basis:100%}
+.pos.dim h3,.pos.dim .bank{color:var(--ink-3)}
+
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px 40px}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+legend{font-family:var(--f-sans);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;padding:0 0 8px;border-bottom:1px solid var(--rule-strong);width:100%;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{all:unset;cursor:pointer;font-family:var(--f-sans);font-size:13px;font-weight:500;padding:6px 11px;border:1px solid var(--rule)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.addrow{display:flex;gap:8px;margin-top:10px}
+.addrow input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--rule);background:var(--paper);font-family:var(--f-sans);font-size:13px}
+.saved{font-family:var(--f-sans);font-size:12px;color:var(--open);min-height:18px;margin-top:12px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-family:var(--f-sans);font-size:14px}
+th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-align:left;padding:8px 10px 8px 0;border-bottom:2px solid var(--rule-strong)}
+td{padding:10px 10px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.cvn{font-family:var(--f-display);font-weight:900;font-size:24px;line-height:1;width:56px;font-variant-numeric:tabular-nums}
+td .t{font-family:var(--f-serif);font-weight:700;font-size:16px}
+td .s{color:var(--ink-2);font-size:13px}
+.tag{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--open)}
+.tag.old{color:var(--ink-3)}
+.rulebox{border-top:3px double var(--rule-strong);border-bottom:1px solid var(--rule-strong);padding:14px 0;margin:8px 0 8px;font-size:15px}
+.rulebox p{margin:4px 0}
+.runs li{padding:8px 0;border-bottom:1px solid var(--rule);font-family:var(--f-sans);font-size:13px}
+.runs{list-style:none;margin:0;padding:0}
+.runs b{font-variant-numeric:tabular-nums}
+.stat-row{display:flex;flex-wrap:wrap;gap:0;border-top:1px solid var(--rule-strong);border-bottom:1px solid var(--rule-strong);margin-bottom:8px}
+.stat{flex:1 1 120px;padding:12px 16px 12px 0}
+.stat .v{font-family:var(--f-display);font-weight:900;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.stat .l{font-family:var(--f-sans);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);margin-top:6px}
+.status-line{font-family:var(--f-sans);font-size:12px;color:var(--ink-3);margin:10px 0 0}
+
+/* Splash: black front door, same newspaper type */
+.splash{position:fixed;inset:0;z-index:50;background:var(--night);color:var(--night-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));transition:opacity .5s ease,visibility .5s}
+.splash .rule{width:min(360px,70vw);border-top:3px double var(--night-ink)}
+.splash h1{font-family:var(--f-display);font-weight:900;font-size:clamp(48px,10vw,96px);margin:0;letter-spacing:-.01em;line-height:1;text-align:center}
+.splash .sub{font-family:var(--f-sans);font-size:12px;font-weight:700;letter-spacing:.24em;text-transform:uppercase}
+.splash .who{font-family:var(--f-serif);font-style:italic;color:var(--night-2);font-size:17px}
+.splash .date{font-family:var(--f-sans);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--night-2)}
+.splash .enter{all:unset;cursor:pointer;margin-top:22px;font-family:var(--f-sans);font-size:13px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;padding:13px 30px;border:1px solid var(--night-ink);color:var(--night-ink)}
+.splash .enter:hover,.splash .enter:focus-visible{background:var(--night-ink);color:var(--night)}
+.splash .hint{font-family:var(--f-sans);font-size:11px;color:var(--night-2)}
+.splash.gone{opacity:0;visibility:hidden}
+@media (prefers-reduced-motion: reduce){.splash{transition:none}}
+
+/* Phone */
+.tabbar{display:none}
+@media (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;border-right:0;padding:18px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));gap:0}
+  .mast{padding-bottom:12px;align-items:center;text-align:center}
+  .mast h1{font-size:34px}
+  .mast .who,nav.rooms,.side .foot{display:none}
+  main{padding:16px max(16px,env(safe-area-inset-right,0px)) calc(84px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+  .dateline{margin-bottom:18px}
+  .room h2{font-size:24px}
+  .dek{font-size:15px}
+  .pos{grid-template-columns:minmax(0,1fr)}
+  .cards{grid-template-columns:minmax(0,1fr);gap:0}
+  .cards .pos{margin-top:10px}
+  .city h4{font-size:20px}
+  .side-col{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:2px solid var(--rule-strong);padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+  .tabbar button{all:unset;flex:1;text-align:center;padding:12px 0;font-family:var(--f-sans);font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+  .tabbar button[aria-current="page"]{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
+}
+</style>
+
+<div class="splash" id="splash" role="dialog" aria-label="Ingresso Control Room">
+  <div class="date" id="splash-date"></div>
+  <div class="rule"></div>
+  <h1>Control Room</h1>
+  <div class="sub">Application Research</div>
+  <div class="who" id="who-splash"></div>
+  <div class="rule"></div>
+  <button class="enter" id="enter" type="button">Entra</button>
+  <div class="hint">oppure premi Invio</div>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <div class="mast">
+      <h1>Control Room</h1>
+      <div class="sub">Application Research</div>
+      <div class="who" id="who-mast"></div>
+    </div>
+    <nav class="rooms" aria-label="Stanze">
+      <button data-room="posizioni" aria-current="page">Posizioni <span class="n" id="nav-pos">—</span></button>
+      <button data-room="ricerca">Ricerca <span class="n" id="nav-banks">—</span></button>
+      <button data-room="cv">CV <span class="n" id="nav-cv">—</span></button>
+    </nav>
+    <div class="foot" id="foot">Ricerca automatica ogni giorno dal Mac.<br>Mail con le nuove posizioni in cima.</div>
+  </aside>
+
+  <main>
+    <div class="dateline"><span id="today">—</span><span class="live" id="lastrun">In attesa dei dati…</span></div>
+
+    <section class="room" id="room-posizioni">
+      <h2>Posizioni aperte</h2>
+      <div class="kicker new" style="margin-top:8px">Nuove oggi <span class="count" id="c-new"></span></div>
+      <div id="list-new"><p class="empty">Caricamento…</p></div>
+      <div class="kicker">Aperte, dalla più recente <span class="count" id="c-open"></span></div>
+      <div id="list-open"></div>
+      <div class="kicker">Da monitorare <span class="count" id="c-watch"></span></div>
+      <div id="list-watch"></div>
+      <details class="more"><summary>Già inviate <span class="count" id="c-sent"></span></summary><div id="list-sent"></div></details>
+      <details class="more"><summary>Tolte dalla lista <span class="count" id="c-hidden"></span></summary><div id="list-hidden"></div></details>
+    </section>
+
+    <section class="room" id="room-ricerca" hidden>
+      <h2>Gestione ricerca</h2>
+      <p class="dek">Cosa cerco ogni mattina. Cambia i filtri qui: la ricerca di domani userà questi.</p>
+      <div class="stat-row" id="stats"></div>
+      <div class="grid2" style="margin-top:28px">
+        <fieldset><legend>Banche</legend><div class="chips" id="f-banks"></div>
+          <div class="addrow"><input id="add-bank" placeholder="Aggiungi banca (es. UBS)" aria-label="Aggiungi banca"><button class="btn" id="add-bank-btn">Aggiungi</button></div></fieldset>
+        <fieldset><legend>Città</legend><div class="chips" id="f-locations"></div>
+          <div class="addrow"><input id="add-loc" placeholder="Aggiungi città (es. Paris)" aria-label="Aggiungi città"><button class="btn" id="add-loc-btn">Aggiungi</button></div></fieldset>
+        <fieldset><legend>Aree</legend><div class="chips" id="f-areas"></div></fieldset>
+        <fieldset><legend>Tipologia</legend><div class="chips" id="f-types"></div></fieldset>
+      </div>
+      <div class="saved" id="saved" role="status"></div>
+      <div class="kicker">Posizioni per banca</div>
+      <div class="tablewrap"><table><thead><tr><th>Banca</th><th class="num">Nuove</th><th class="num">Aperte</th><th class="num">Monitorate</th><th class="num">Inviate</th></tr></thead><tbody id="by-bank"></tbody></table></div>
+      <div class="kicker">Registro ricerche</div>
+      <ul class="runs" id="runs"><li>Nessuna ricerca registrata.</li></ul>
+    </section>
+
+    <section class="room" id="room-cv" hidden>
+      <h2>I tuoi CV</h2>
+      <p class="dek">Numerati come nella cartella Curriculum sul Mac. I primi tre sono quelli attuali.</p>
+      <div class="rulebox" id="cv-rules" hidden></div>
+      <div class="tablewrap"><table><thead><tr><th>N.</th><th>CV</th><th>File</th></tr></thead><tbody id="cv-list"><tr><td colspan="3">Caricamento…</td></tr></tbody></table></div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabbar" aria-label="Stanze">
+  <button data-room="posizioni" aria-current="page">Posizioni</button>
+  <button data-room="ricerca">Ricerca</button>
+  <button data-room="cv">CV</button>
+</nav>
+
+<script>
+(function(){
+  // Front door: black splash. Desktop waits for "Entra" (or Enter); phone opens by itself after ~1.8s.
+  var sp=document.getElementById('splash');
+  document.getElementById('splash-date').textContent=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
+  function enter(){sp.classList.add('gone');document.removeEventListener('keydown',onKey)}
+  function onKey(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();enter()}}
+  document.getElementById('enter').addEventListener('click',enter);
+  document.addEventListener('keydown',onKey);
+  if(window.matchMedia('(max-width:760px)').matches||location.hash==='#mobile'){setTimeout(enter,1800)}
+  else{try{document.getElementById('enter').focus({preventScroll:true})}catch(e){}}
+
+  var ROOMS=['posizioni','ricerca','cv'];
+  function show(room){
+    if(ROOMS.indexOf(room)<0)room='posizioni';
+    ROOMS.forEach(function(r){document.getElementById('room-'+r).hidden=(r!==room)});
+    document.querySelectorAll('[data-room]').forEach(function(b){
+      if(b.dataset.room===room)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+    window.scrollTo(0,0);
+  }
+  document.querySelectorAll('[data-room]').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.room)})});
+  var h=(location.hash||'').slice(1);
+  show(h==='mobile'?'posizioni':h);
+
+  var fmt=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  document.getElementById('today').textContent=fmt.format(new Date());
+
+  var DEFAULT_FILTERS={banks:['J.P. Morgan','Morgan Stanley','Goldman Sachs'],locations:['London','Milan'],
+    areas:['Asset Management','Sales & Trading','Investment Banking'],
+    types:['Summer Internship','Off-Cycle','Analyst'],
+    active:{banks:null,locations:null,areas:null,types:null}};
+  var S={positions:[],cvs:[],runs:[],filters:null,db:null,openCv:{}};
+
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+  function todayISO(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+  function filters(){return S.filters||DEFAULT_FILTERS}
+  function activeList(k){var f=filters();var a=f.active&&f.active[k];return Array.isArray(a)?a:f[k]}
+  function matches(p){
+    return activeList('banks').indexOf(p.bank)>=0 && activeList('locations').indexOf(p.location)>=0 &&
+      activeList('areas').indexOf(p.area)>=0 && activeList('types').indexOf(p.type)>=0;
+  }
+  function cvByNum(n){for(var i=0;i<S.cvs.length;i++)if(String(S.cvs[i].num)===String(n))return S.cvs[i];return null}
+  function isISO(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)}
+  function midnight(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
+  function daysTo(iso){if(!isISO(iso))return null;return Math.round((new Date(iso+'T00:00:00')-midnight(new Date()))/864e5)}
+  function daysSince(p){var o=p.opened;if(!isISO(o))return null;return Math.max(0,-daysTo(o))}
+  function ageClass(n){if(n==null)return 'age4';if(n<=3)return 'age0';if(n<=10)return 'age1';if(n<=21)return 'age2';if(n<=35)return 'age3';return 'age4'}
+  function shortDate(iso){return new Date(iso+'T00:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'})}
+
+  function posRow(p,kind){
+    var ds=daysSince(p),dt=daysTo(p.deadline),live=(kind==='new'||kind==='open');
+    var cls='pos';
+    if(live){cls+=' '+ageClass(ds);if(dt!=null&&dt>=0&&dt<=7)cls+=' due'}
+    if(kind==='watch')cls+=' dim';
+    if(kind==='sent'||kind==='hidden')cls+=' done';
+    var row=el('article',cls);
+    var left=el('div');left.style.minWidth='0';
+    left.appendChild(el('div','bank',p.bank));
+    var h3=el('h3');
+    if(p.url){var a=el('a',null,p.title);a.href=p.url;a.target='_blank';a.rel='noopener';h3.appendChild(a)}else h3.textContent=p.title;
+    left.appendChild(h3);
+    var m=el('div','meta');
+    var ageTxt=ds==null?'Pubblicazione n.d.':(ds===0?'Pubblicata oggi':ds===1?'Pubblicata ieri':'Pubblicata '+ds+' gg fa');
+    m.appendChild(el('span','age'+(ds!=null&&ds<=10?' fresh':''),ageTxt));
+    var dlTxt;
+    if(dt!=null)dlTxt=dt<0?'Scaduta il '+shortDate(p.deadline):dt===0?'Scade oggi':dt===1?'Scade domani':'Scade '+shortDate(p.deadline)+' · mancano '+dt+' gg';
+    else dlTxt=p.deadline==='rolling'?'Scadenza: rolling':'Scadenza n.d.';
+    m.appendChild(el('span','dl'+(dt!=null&&dt>=0&&dt<=7?' soon':''),dlTxt));
+    left.appendChild(m);
+    var m2=el('div','meta');
+    [p.location,p.type,p.area].forEach(function(x){if(x)m2.appendChild(el('span',null,x))});
+    left.appendChild(m2);
+    if(p.notes)left.appendChild(el('p','note',p.notes));
+    row.appendChild(left);
+
+    var right=el('div','side-col');
+    var isNew=kind==='new';
+    var st=isNew?'New':(p.status||'Unknown');
+    var label={New:'Nuova',Open:'Aperta',Closed:'Chiusa','Not yet open':'Non ancora aperta',Unknown:'Da verificare'}[st]||st;
+    if(kind==='sent'){st='Closed';label='Inviata'}
+    right.appendChild(el('span','pill '+st.replace(/\s+/g,'-'),label));
+    var act=el('div','actions');
+    var cvb=el('button','btn'+(S.openCv[p.id]?' primary':''),'CV');cvb.type='button';
+    cvb.setAttribute('aria-expanded',S.openCv[p.id]?'true':'false');
+    cvb.addEventListener('click',function(){S.openCv[p.id]=!S.openCv[p.id];render()});
+    act.appendChild(cvb);
+    var sel=el('select','mine');sel.id='mine-'+p.id;sel.setAttribute('aria-label','Il mio stato');
+    [['','Da decidere'],['todo','Da fare'],['sent','Inviata']].forEach(function(o){var op=el('option',null,o[1]);op.value=o[0];if((p.mine||'')===o[0])op.selected=true;sel.appendChild(op)});
+    if(p.mine==='hidden'){var oh=el('option',null,'Tolta');oh.value='hidden';oh.selected=true;sel.appendChild(oh)}
+    sel.addEventListener('change',function(){saveMine(p.id,sel.value)});
+    act.appendChild(sel);
+    var tb=el('button','btn',kind==='hidden'?'Ripristina':'Togli');tb.type='button';
+    tb.addEventListener('click',function(){saveMine(p.id,kind==='hidden'?'':'hidden')});
+    act.appendChild(tb);
+    right.appendChild(act);
+    row.appendChild(right);
+
+    if(S.openCv[p.id]){
+      var box=el('div','cvpick');
+      if(p.cv){
+        var cv=cvByNum(p.cv);
+        box.appendChild(el('span',null,'Usa il CV'));
+        box.appendChild(el('b',null,String(p.cv).padStart(2,'0')));
+        box.appendChild(el('span',null,cv?cv.label:''));
+        if(cv&&cv.url){var a2=el('a',null,'Apri PDF');a2.href=cv.url;a2.target='_blank';a2.rel='noopener';box.appendChild(a2)}
+        if(p.cvWhy)box.appendChild(el('span','why',p.cvWhy));
+      }else box.appendChild(el('span','why','Nessun CV assegnato ancora: lo scelgo alla prossima ricerca.'));
+      row.appendChild(box);
+    }
+    return row;
+  }
+
+  // Group by city (Milan first, then London, then others A–Z); cards keep the list's order inside each city
+  var CITY_ORDER=['Milan','London'];
+  var CITY_IT={Milan:'Milano',London:'Londra',Paris:'Parigi',Frankfurt:'Francoforte',Zurich:'Zurigo',Geneva:'Ginevra'};
+  function fill(id,list,kind,emptyText){
+    var c=document.getElementById(id);c.replaceChildren();
+    if(!list.length){c.appendChild(el('p','empty',emptyText));return}
+    var groups={};list.forEach(function(p){var k=p.location||'Altro';(groups[k]=groups[k]||[]).push(p)});
+    Object.keys(groups).sort(function(a,b){
+      var ia=CITY_ORDER.indexOf(a),ib=CITY_ORDER.indexOf(b);
+      return (ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b);
+    }).forEach(function(city){
+      var sec=el('section','city');
+      var h=el('h4',null,CITY_IT[city]||city);h.appendChild(el('span','count',String(groups[city].length)));
+      sec.appendChild(h);
+      var g=el('div','cards');
+      groups[city].forEach(function(p){g.appendChild(posRow(p,kind))});
+      sec.appendChild(g);c.appendChild(sec);
+    });
+  }
+  // Most recent publication first; unknown dates last, then by nearest deadline
+  function byRecency(a,b){
+    var x=daysSince(a),y=daysSince(b);
+    if(x==null&&y!=null)return 1; if(y==null&&x!=null)return -1;
+    if(x!=null&&y!=null&&x!==y)return x-y;
+    return a.bank.localeCompare(b.bank)||(function(){var dx=daysTo(a.deadline),dy=daysTo(b.deadline);return (dx==null?9999:dx)-(dy==null?9999:dy)})();
+  }
+
+  function render(){
+    var t=todayISO();
+    var vis=S.positions.filter(matches);
+    var active=function(p){return p.mine!=='sent'&&p.mine!=='hidden'};
+    var isOpen=function(p){return p.status==='Open'};
+    var nw=vis.filter(function(p){return active(p)&&isOpen(p)&&p.firstSeen===t}).sort(byRecency);
+    var op=vis.filter(function(p){return active(p)&&isOpen(p)&&p.firstSeen!==t}).sort(byRecency);
+    var wa=vis.filter(function(p){return active(p)&&!isOpen(p)}).sort(function(a,b){return a.bank.localeCompare(b.bank)});
+    var se=vis.filter(function(p){return p.mine==='sent'}).sort(byRecency);
+    var hi=vis.filter(function(p){return p.mine==='hidden'}).sort(byRecency);
+    fill('list-new',nw,'new','Nessuna nuova posizione oggi.');
+    fill('list-open',op,'open','Nessuna posizione aperta con questi filtri.');
+    fill('list-watch',wa,'watch','Niente da monitorare.');
+    fill('list-sent',se,'sent','Nessuna candidatura segnata come inviata.');
+    fill('list-hidden',hi,'hidden','Nessuna posizione tolta.');
+    document.getElementById('c-new').textContent=nw.length;
+    document.getElementById('c-open').textContent=op.length;
+    document.getElementById('c-watch').textContent=wa.length;
+    document.getElementById('c-sent').textContent=se.length;
+    document.getElementById('c-hidden').textContent=hi.length;
+    document.getElementById('nav-pos').textContent=(nw.length+op.length);
+    document.getElementById('nav-banks').textContent=activeList('banks').length;
+    document.getElementById('nav-cv').textContent=S.cvs.length||'—';
+    renderResearch(vis,t);
+    renderCvs();
+    var last=S.runs[0];
+    document.getElementById('lastrun').textContent=last?('Ultima ricerca '+new Date(last.at||last.date).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'Nessuna ricerca ancora';
+  }
+
+  function chipGroup(id,key){
+    var f=filters(),c=document.getElementById(id);c.replaceChildren();
+    var act=activeList(key);
+    f[key].forEach(function(v){
+      var b=el('button','chip',v);b.type='button';b.setAttribute('aria-pressed',act.indexOf(v)>=0?'true':'false');
+      b.addEventListener('click',function(){
+        var nf=JSON.parse(JSON.stringify(filters()));nf.active=nf.active||{};
+        var cur=(Array.isArray(nf.active[key])?nf.active[key]:nf[key]).slice();
+        var i=cur.indexOf(v);if(i>=0)cur.splice(i,1);else cur.push(v);
+        nf.active[key]=cur;saveFilters(nf);
+      });
+      c.appendChild(b);
+    });
+  }
+  function renderResearch(vis,t){
+    chipGroup('f-banks','banks');chipGroup('f-locations','locations');chipGroup('f-areas','areas');chipGroup('f-types','types');
+    var open=vis.filter(function(p){return p.status==='Open'});
+    var stats=[[activeList('banks').length,'Banche'],[open.length,'Posizioni aperte'],[open.filter(function(p){return p.firstSeen===t}).length,'Nuove oggi'],[S.positions.filter(function(p){return p.mine==='sent'}).length,'Inviate']];
+    var sr=document.getElementById('stats');sr.replaceChildren();
+    stats.forEach(function(s){var d=el('div','stat');d.appendChild(el('div','v',String(s[0])));d.appendChild(el('div','l',s[1]));sr.appendChild(d)});
+    var tb=document.getElementById('by-bank');tb.replaceChildren();
+    activeList('banks').forEach(function(b){
+      var ps=vis.filter(function(p){return p.bank===b});
+      var tr=el('tr');tr.appendChild(el('td',null,b));
+      [ps.filter(function(p){return p.status==='Open'&&p.firstSeen===t}).length,ps.filter(function(p){return p.status==='Open'}).length,ps.filter(function(p){return p.status!=='Open'}).length,ps.filter(function(p){return p.mine==='sent'}).length]
+        .forEach(function(n){tr.appendChild(el('td','num',String(n)))});
+      tb.appendChild(tr);
+    });
+    var rl=document.getElementById('runs');rl.replaceChildren();
+    if(!S.runs.length)rl.appendChild(el('li',null,'Nessuna ricerca registrata.'));
+    S.runs.slice(0,10).forEach(function(r){
+      var li=el('li');var b=el('b',null,new Date(r.at||r.date).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}));
+      li.appendChild(b);li.appendChild(document.createTextNode(' · '+(r.newCount||0)+' nuove · '+(r.openCount||0)+' aperte'+(r.emailed?' · mail inviata':'')+(r.summary?' — '+r.summary:'')));
+      rl.appendChild(li);
+    });
+  }
+  function renderCvs(){
+    var tb=document.getElementById('cv-list');tb.replaceChildren();
+    if(!S.cvs.length){var tr=el('tr'),td=el('td',null,'Nessun CV caricato.');td.colSpan=3;tr.appendChild(td);tb.appendChild(tr);return}
+    S.cvs.slice().sort(function(a,b){return Number(a.num)-Number(b.num)}).forEach(function(c){
+      var tr=el('tr');tr.appendChild(el('td','cvn',String(c.num).padStart(2,'0')));
+      var td=el('td');td.style.minWidth='0';
+      var tag=el('div','tag'+(c.current?'':' old'),c.current?'Attuale':'Archivio');td.appendChild(tag);
+      td.appendChild(el('div','t',c.label));if(c.focus)td.appendChild(el('div','s',c.focus));
+      tr.appendChild(td);
+      var tf=el('td');
+      if(c.url){var a=el('a',null,'Apri');a.href=c.url;a.target='_blank';a.rel='noopener';tf.appendChild(a)}else tf.appendChild(el('span','s','Solo sul Mac'));
+      tf.appendChild(el('div','s',c.file||''));
+      tr.appendChild(tf);tb.appendChild(tr);
+    });
+  }
+
+  function flash(msg){var s=document.getElementById('saved');s.textContent=msg;clearTimeout(flash.t);flash.t=setTimeout(function(){s.textContent=''},2500)}
+  function saveFilters(nf){
+    S.filters=nf;render();
+    if(!S.db){flash('Archivio non raggiungibile: modifica non salvata.');return}
+    S.db.doc('config/filters').set(nf).then(function(){flash('Filtri salvati. La ricerca di domani userà questi.')},function(){flash('Non sono riuscito a salvare: riprova.')});
+  }
+  function saveMine(id,val){
+    S.positions.forEach(function(p){if(p.id===id)p.mine=val});render();
+    if(S.db)S.db.doc('positions/'+id).update({mine:val,mineAt:new Date().toISOString()}).catch(function(){});
+  }
+  function addValue(key,inputId){
+    var inp=document.getElementById(inputId),v=inp.value.trim();if(!v)return;
+    var nf=JSON.parse(JSON.stringify(filters()));nf.active=nf.active||{};
+    if(nf[key].indexOf(v)<0)nf[key].push(v);
+    var cur=(Array.isArray(nf.active[key])?nf.active[key]:nf[key].filter(function(x){return x!==v})).slice();
+    if(cur.indexOf(v)<0)cur.push(v);nf.active[key]=cur;inp.value='';saveFilters(nf);
+  }
+  document.getElementById('add-bank-btn').addEventListener('click',function(){addValue('banks','add-bank')});
+  document.getElementById('add-loc-btn').addEventListener('click',function(){addValue('locations','add-loc')});
+
+  render();
+
+  if(window.claude&&window.claude.use){
+    window.claude.use('db').then(function(db){
+      if(!db){document.getElementById('lastrun').textContent='Apri da claude.ai per vedere i dati';return}
+      S.db=db;
+      db.collection('positions').onSnapshot(function(q){S.positions=q.docs.map(function(d){var o=Object.assign({},d.data());o.id=d.id;return o});render()},function(){});
+      db.collection('cvs').onSnapshot(function(q){S.cvs=q.docs.map(function(d){return Object.assign({},d.data())});render()},function(){});
+      db.collection('runs').orderBy('at','desc').limit(15).onSnapshot(function(q){S.runs=q.docs.map(function(d){return Object.assign({},d.data())});render()},function(){});
+      db.doc('config/profile').onSnapshot(function(d){
+        var p=d.exists?d.data():{};
+        document.getElementById('who-splash').textContent=p.name||'';
+        document.getElementById('who-mast').textContent=p.name||'';
+        if(p.time)document.getElementById('foot').textContent='Ricerca automatica ogni giorno alle '+p.time+' dal Mac. Mail a '+(p.email||'')+'.';
+        var r=document.getElementById('cv-rules');r.replaceChildren();
+        (p.cvRules||[]).forEach(function(t){r.appendChild(el('p',null,t))});
+        r.hidden=!(p.cvRules&&p.cvRules.length);
+      },function(){});
+      db.doc('config/filters').onSnapshot(function(d){if(d.exists){S.filters=Object.assign({},DEFAULT_FILTERS,d.data())}render()},function(){});
+    });
+  }
+})();
+</script>

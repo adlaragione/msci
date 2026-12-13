@@ -1,0 +1,258 @@
+"""Control Room — extra free readers (added Nov 2026), used by fetch_feeds.py.
+
+Each reader uses the bank's OFFICIAL careers platform, only where its robots.txt allows it
+(checked 2026-11-15), with the same honest User-Agent, pauses and caps as fetch_feeds.py:
+  Workday JSON (PJT, BBVA, Fidelity International, Ardian) · Oracle HCM (Lazard) ·
+  Eightfold /api/pcsx (Citi) · Radancy sitemaps (Barclays, BlackRock, Santander).
+Banks not listed here are searched by Claude (rotation in daily_prompt.md).
+"""
+import json
+import re
+import subprocess
+import time
+from datetime import datetime, timezone
+
+import fetch_feeds as F
+
+CITY_ALIASES = {"Milan": ["milano"], "Zurich": ["zürich", "zuerich"], "Geneva": ["genève", "geneve", "genf"],
+                "Frankfurt": ["frankfurt am main"], "Paris": [], "London": []}
+OLD_YEAR = re.compile(r"(?<!\d)20(1\d|2[0-6])(?!\d)")  # 2026 or earlier programmes are over
+
+
+def city_of(text, cities):
+    t = (text or "").lower().replace("-", " ")
+    for c in cities:
+        if c.lower() in t or any(a in t for a in CITY_ALIASES.get(c, [])):
+            return c
+    return None
+
+
+DEFAULT_AREA = {"BlackRock": "Asset Management", "Fidelity International": "Asset Management",
+                "Citadel": "Sales & Trading", "Susquehanna": "Sales & Trading"}
+
+
+def keep(title, bank=""):
+    """Student programme in a target area; returns (type, area) or None."""
+    if OLD_YEAR.search(title):
+        return None
+    ty, area = F.classify_type(title), F.classify_area(title) or DEFAULT_AREA.get(bank)
+    return (ty, area) if ty and area else None
+
+
+def post_json(url, payload):
+    # Same politeness as F.get_json (shared counter, pause, cap, stop on block)
+    if F._requests >= F.MAX_REQUESTS:
+        raise RuntimeError(f"tetto di {F.MAX_REQUESTS} richieste raggiunto")
+    if F._requests:
+        time.sleep(F.PAUSE_S)
+    F._requests += 1
+    r = subprocess.run(["curl", "-s", "--max-time", "40", "-A", F.UA, "-H", "Content-Type: application/json",
+                        "-d", json.dumps(payload), "-w", "\n%{http_code}", url],
+                       capture_output=True, check=True).stdout.decode()
+    body, _, code = r.rpartition("\n")
+    if code != "200":
+        raise RuntimeError(f"HTTP {code} da {url.split('/')[2]}: mi fermo, nessun tentativo di aggirare")
+    return json.loads(body)
+
+
+def get_text(url):
+    if F._requests >= F.MAX_REQUESTS:
+        raise RuntimeError(f"tetto di {F.MAX_REQUESTS} richieste raggiunto")
+    if F._requests:
+        time.sleep(F.PAUSE_S)
+    F._requests += 1
+    r = subprocess.run(["curl", "-s", "-L", "--max-time", "60", "-A", F.UA, "-w", "\n%{http_code}", url],
+                       capture_output=True, check=True).stdout.decode("utf-8", "replace")
+    body, _, code = r.rpartition("\n")
+    if code != "200":
+        raise RuntimeError(f"HTTP {code} da {url.split('/')[2]}: mi fermo, nessun tentativo di aggirare")
+    return body
+
+
+def item(prefix, jid, bank, title, city, ty, area, url, opened="", deadline=""):
+    return {"id": f"{prefix}-{jid}", "bank": bank, "title": title, "area": area, "type": ty, "location": city,
+            "status": "Open", "opened": opened, "deadline": deadline, "url": url}
+
+
+# ---------- Workday (public JSON used by the careers page) ----------
+
+def workday(host, tenant, site, bank, prefix, search, max_pages=6):
+    def run(cities):
+        out, seen = [], set()
+        for q in search:
+            offset = 0
+            for _ in range(max_pages):
+                d = post_json(f"https://{host}/wday/cxs/{tenant}/{site}/jobs",
+                              {"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": q})
+                jobs = d.get("jobPostings", [])
+                for j in jobs:
+                    path = j.get("externalPath", "")
+                    jid = path.rsplit("_", 1)[-1] if "_" in path else path.rsplit("/", 1)[-1]
+                    if jid in seen:
+                        continue
+                    seen.add(jid)
+                    title = j.get("title", "")
+                    city = city_of(f"{j.get('locationsText', '')} {path} {title}", cities)
+                    k = keep(title, bank)
+                    if city and k:
+                        opened = datetime.now().date().isoformat() if "today" in (j.get("postedOn") or "").lower() else ""
+                        out.append(item(prefix, jid, bank, title, city, *k, f"https://{host}/{site}{path}", opened))
+                offset += len(jobs)
+                if not jobs or offset >= (d.get("total") or 0):
+                    break
+        return out
+    return run
+
+
+# ---------- Oracle HCM (same API as J.P. Morgan / Goldman Sachs) ----------
+
+def lazard(cities):
+    return F.oracle("icbpjb.fa.ocs.oraclecloud.com", "LazardStudentCareers", [""], cities, "Lazard", "laz",
+                    "https://icbpjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/LazardStudentCareers/job/{}",
+                    lambda t: not OLD_YEAR.search(t))
+
+
+# ---------- Citi — Eightfold, /api/pcsx is allowed by robots.txt ----------
+
+def citi(cities):
+    out, seen = [], set()
+    for c in cities:
+        start = 0
+        for _ in range(5):
+            d = F.get_json(f"https://citi.eightfold.ai/api/pcsx/search?domain=citi.com&query=2027&location={c}&start={start}")
+            ps = (d.get("data") or {}).get("positions") or []
+            for p in ps:
+                jid = p.get("displayJobId") or p.get("id")
+                if jid in seen:
+                    continue
+                seen.add(jid)
+                title = p.get("name", "")
+                city = city_of(" ".join(p.get("locations") or []) + " " + title, cities)
+                k = keep(title, "Citi")
+                if city and k:
+                    ts = p.get("postedTs") or p.get("creationTs")
+                    opened = datetime.fromtimestamp(ts, timezone.utc).date().isoformat() if ts else ""
+                    out.append(item("citi", jid, "Citi", title, city, *k,
+                                    f"https://citi.eightfold.ai/careers/job/{p.get('id')}", opened))
+            start += len(ps)
+            if len(ps) < 10:
+                break
+    return out
+
+
+# ---------- Radancy / TalentBrew sitemaps (search pages are disallowed on some of these sites) ----------
+
+def radancy(host, bank, prefix):
+    def run(cities):
+        xml = get_text(f"https://{host}/sitemap.xml")
+        locs = re.findall(r"<loc>([^<]+)</loc>", xml)
+        subs = [u for u in locs if u.endswith(".xml")]
+        for u in subs[:4]:
+            locs += re.findall(r"<loc>([^<]+)</loc>", get_text(u))
+        out, seen = [], set()
+        for u in locs:
+            m = re.search(r"/jobs?/([^/]+)/([^/]+)/(?:\d+/)?(\d+)/?$", u)
+            if not m or "/category/" in u:
+                continue
+            city_slug, slug, jid = m.groups()
+            if jid in seen:
+                continue
+            seen.add(jid)
+            title = re.sub(r"\s+", " ", slug.replace("-", " ")).strip().title()
+            city = city_of(f"{city_slug} {slug}", cities)
+            k = keep(title, bank)
+            if city and k:
+                out.append(item(prefix, jid, bank, title, city, *k, u))
+        return out
+    return run
+
+
+# ---------- HSBC — Eightfold /api/apply (allowed by robots.txt) ----------
+
+def eightfold_apply(host, domain, bank, prefix, queries):
+    def run(cities):
+        out, seen = [], set()
+        for q in queries:
+            d = F.get_json(f"https://{host}/api/apply/v2/jobs?domain={domain}&query={q}&start=0&num=100")
+            for p in d.get("positions", []):
+                jid = p.get("display_job_id") or p.get("id")
+                if jid in seen:
+                    continue
+                seen.add(jid)
+                title = p.get("name", "")
+                city = city_of(f"{p.get('location', '')} {' '.join(p.get('locations') or [])} {title}", cities)
+                k = keep(title, bank)
+                if city and k:
+                    ts = p.get("t_create")
+                    opened = datetime.fromtimestamp(ts, timezone.utc).date().isoformat() if ts else ""
+                    out.append(item(prefix, jid, bank, title, city, *k,
+                                    p.get("canonicalPositionUrl") or f"https://{host}/careers/job/{p.get('id')}", opened))
+        return out
+    return run
+
+
+# ---------- Crédit Agricole CIB — official RSS feed of the latest offers ----------
+
+def cacib(cities):
+    out = []
+    for lcid in ("2057", "1036"):  # English and French feeds
+        x = get_text(f"https://jobs.ca-cib.com/handlers/offerRss.ashx?LCID={lcid}")
+        for it in re.findall(r"<item>(.*?)</item>", x, re.S):
+            g = lambda tag: re.sub(r"<!\[CDATA\[|\]\]>", "", (re.search(rf"<{tag}>(.*?)</{tag}>", it, re.S) or [None, ""])[1]).strip()
+            title, link, cats = g("title"), g("link"), " ".join(re.findall(r"<category>(.*?)</category>", it))
+            m = re.match(r"(\d{4}-\d+)\s*-\s*(.*)", title)
+            jid, name = (m.group(1), m.group(2)) if m else (link.rsplit("/", 1)[-1], title)
+            city = city_of(f"{cats} {name}", cities)
+            # contract type lives in the categories ("Internship", "Stage", "VIE Programme"…)
+            k = keep(f"{name} {'internship' if re.search(r'intern|stage', cats, re.I) else ''}", "Crédit Agricole CIB")
+            if city and k and not any(o["id"] == f"cacib-{jid}" for o in out):
+                try:
+                    opened = datetime.strptime(g("pubDate")[:16], "%a, %d %b %Y").date().isoformat()
+                except ValueError:
+                    opened = ""
+                out.append(item("cacib", jid, "Crédit Agricole CIB", name, city, *k, link, opened))
+    return out
+
+
+# ---------- Oleeo / tal.net job boards ----------
+# robots.txt blocks AI crawlers (ClaudeBot, GPTBot…) but allows other agents with Crawl-delay 10.
+# So: only this Python script reads them (Claude never does), 10 s between requests, public job board only.
+
+def talnet(host, base, boards, bank, prefix):
+    def run(cities):
+        out, seen = [], set()
+        for b in boards:
+            time.sleep(10)  # Crawl-delay: 10
+            h = get_text(f"https://{host}{base}/candidate/jobboard/vacancy/{b}/adv/")
+            for url, jid, title in re.findall(r'<a[^>]+class="subject"[^>]+href="([^"]+/opp/(\d+)[^"]*)"[^>]*>(.*?)</a>', h, re.S):
+                if jid in seen:
+                    continue
+                seen.add(jid)
+                title = re.sub(r"<[^>]+>|\s+", " ", title).strip()
+                city = city_of(title, cities)
+                k = keep(title, bank)
+                if city and k:
+                    out.append(item(prefix, jid, bank, title, city, *k, url))
+        return out
+    return run
+
+
+FETCHERS = {
+    "Bank of America": talnet("bankcampuscareers.tal.net", "/vx/lang-en-GB/mobile-0/brand-4", [1], "Bank of America", "bofa"),
+    "Jefferies": talnet("jefferies.tal.net", "/vx/lang-en-GB/mobile-0/appcentre-ext/brand-4", [1, 2], "Jefferies", "jef"),
+    "Moelis & Co": talnet("moelis-careers.tal.net", "/vx/lang-en-GB/mobile-0/brand-4", [1], "Moelis & Co", "moe"),
+    "Evercore": talnet("evercore.tal.net", "/vx/lang-en-GB/mobile-0/brand-4", [1], "Evercore", "evr"),
+    "PJT Partners": workday("pjtpartners.wd1.myworkdayjobs.com", "pjtpartners", "Students", "PJT Partners", "pjt", [""]),
+    "BBVA": workday("bbva.wd3.myworkdayjobs.com", "bbva", "BBVA", "BBVA", "bbva", ["intern", "becario", "prácticas"]),
+    "Fidelity International": lambda cities: (
+        talnet("fidelityinternational.tal.net", "/vx/lang-en-GB/mobile-0/brand-5", [1], "Fidelity International", "fils")(cities)
+        + workday("fil.wd3.myworkdayjobs.com", "fil", "001", "Fidelity International", "fil", ["intern"])(cities)),
+    "Ardian": workday("ardian.wd103.myworkdayjobs.com", "ardian", "ArdianCareers", "Ardian", "ard", ["intern"]),
+    "Lazard": lazard,
+    "HSBC": eightfold_apply("portal.careers.hsbc.com", "hsbc.com", "HSBC", "hsbc", ["internship", "intern", "stage", "summer"]),
+    "Crédit Agricole CIB": cacib,
+    "Citi": citi,
+    "Barclays": radancy("search.jobs.barclays", "Barclays", "barc"),
+    "BlackRock": radancy("careers.blackrock.com", "BlackRock", "blk"),
+    "Santander": radancy("www.santandercareers.com", "Santander", "san"),
+}
